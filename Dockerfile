@@ -1,7 +1,7 @@
 FROM alpine
-MAINTAINER David Personette <dperson@gmail.com>
+LABEL maintainer="David Personette <dperson@gmail.com>"
 
-# Install tor and privoxy
+# Install tor
 RUN apk --no-cache --no-progress upgrade && \
     apk --no-cache --no-progress add bash curl shadow tini tor tzdata && \
     echo 'AutomapHostsOnResolve 1' >>/etc/tor/torrc && \
@@ -27,10 +27,11 @@ RUN apk --no-cache --no-progress upgrade && \
 
 COPY torproxy.sh /usr/bin/
 
-EXPOSE 8118 9050 9051
+EXPOSE 9050 9051
 
 HEALTHCHECK --interval=60s --timeout=15s --start-period=20s \
-            CMD curl -sx localhost:8118 'https://check.torproject.org/' | \
+            CMD curl -sx socks5h://localhost:9050 \
+                'https://check.torproject.org/' | \
             grep -qm1 Congratulations
 
 VOLUME ["/etc/tor", "/var/lib/tor"]
