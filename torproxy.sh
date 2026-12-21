@@ -126,6 +126,17 @@ password() { local passwd="$1" file=/etc/tor/torrc
                 "tor --hash-password '$passwd' |tail -n 1")" >>$file 2>/dev/null
 }
 
+### fix_ownership: make sure the tor user owns its directories
+# The ID of the tor user can change between builds of the image and through
+# the USERID and GROUPID options, while existing volumes keep the old owner.
+# Arguments:
+#   N/A)
+# Return: Updated ownership of the configuration, data and log directories
+fix_ownership() {
+    chown -Rh tor: /etc/tor /var/lib/tor /var/log/tor 2>&1 |
+                grep -iv 'Read-only' || :
+}
+
 ### usage: Help
 # Arguments:
 #   none)
@@ -159,6 +170,10 @@ The 'command' (if provided and valid) will be run instead of torproxy
 " >&2
     exit $RC
 }
+
+# Some of the options run commands as the tor user, which needs access to its
+# directories for that.
+fix_ownership
 
 while getopts ":hb:el:np:s:i:c:r:o:t:" opt; do
     case "$opt" in
@@ -205,8 +220,7 @@ for env in $(printenv | grep '^TOR_'); do
     fi
 done
 
-chown -Rh tor. /etc/tor /var/lib/tor /var/log/tor 2>&1 |
-            grep -iv 'Read-only' || :
+fix_ownership
 
 if [[ $# -ge 1 && -x $(which $1 2>&-) ]]; then
     exec "$@"
